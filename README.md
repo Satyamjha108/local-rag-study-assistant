@@ -1,16 +1,34 @@
 # Local RAG Study Assistant
 
-A privacy-first **Retrieval-Augmented Generation (RAG)** REST API built with **Python 3.11+**, **FastAPI**, **Ollama**, and **Pytest** for indexing and querying university lecture notes locally.
+A privacy-first **Hybrid Retrieval-Augmented Generation (RAG)** system built with **Python 3.11+**, **FastAPI**, **BM25 + Dense Embeddings (RRF)**, **Ollama**, and **Streamlit** for indexing and querying university lecture notes locally.
+
+---
+
+## Architecture Flow
+
+```mermaid
+flowchart LR
+    A[Study Notes / .md / .txt] --> B[Overlapping Chunker]
+    B --> C[Dense Vector Index]
+    B --> D[BM25 Keyword Index]
+    Q[User Question] --> E[Hybrid RRF Retriever]
+    C --> E
+    D --> E
+    E --> F{Ollama Running?}
+    F -- Yes --> G[Local LLM Generation]
+    F -- No --> H[Extractive Citation Fallback]
+    G --> I[FastAPI / Streamlit UI]
+    H --> I
+```
 
 ---
 
 ## Key Features
 
-- **Overlapping Word-Boundary Chunker:** Splits study notes into configurable overlapping chunks (`app/chunker.py`).
-- **Offline + Ollama Embeddings:** Includes a zero-dependency deterministic feature-hashing embedder (`HashingEmbedder`) and an `OllamaEmbedder` (`nomic-embed-text`) for local LLM setups (`app/embeddings.py`).
-- **Cosine Similarity Vector Store:** Fast in-memory vector search with source citation tracking (`app/vector_store.py`).
-- **Graceful Ollama Synthesis + Extractive Fallback:** Calls local Ollama (`/api/generate`) when running and automatically falls back to extractive top-k citations when offline (`app/rag.py`).
-- **FastAPI Endpoints:** Interactive OpenAPI docs at `/docs`, plus `/health`, `/documents`, `/ingest`, and `/query`.
+- **Hybrid Retrieval (Dense + BM25 RRF):** Combines cosine-similarity dense search with `rank-bm25` lexical scoring via Reciprocal Rank Fusion (`app/vector_store.py`).
+- **Automated RAG Benchmarks:** Evaluates Context Recall@2, lexical faithfulness, and p95 latency across `dense`, `bm25`, and `hybrid` modes (`benchmarks/evaluate.py` → `benchmarks/report.md`).
+- **Streamlit Web UI + FastAPI REST API:** Interactive Q&A interface (`ui/streamlit_app.py`) alongside `/ingest`, `/query`, `/documents`, and `/health` endpoints (`app/main.py`).
+- **Quality Gates:** Configured with `ruff`, `mypy --strict`, and `pytest` in CI.
 
 ---
 
@@ -18,7 +36,7 @@ A privacy-first **Retrieval-Augmented Generation (RAG)** REST API built with **P
 
 ```text
 ├── .github/workflows/
-│   └── ci.yml             # Pytest GitHub Actions pipeline
+│   └── ci.yml             # ruff + mypy + pytest CI
 ├── app/
 │   ├── __init__.py
 │   ├── chunker.py         # Overlapping text chunker
@@ -26,11 +44,18 @@ A privacy-first **Retrieval-Augmented Generation (RAG)** REST API built with **P
 │   ├── embeddings.py      # HashingEmbedder & OllamaEmbedder
 │   ├── main.py            # FastAPI routes & Pydantic schemas
 │   ├── rag.py             # Retrieval + Ollama synthesis pipeline
-│   └── vector_store.py    # Cosine similarity store
+│   └── vector_store.py    # Hybrid Dense + BM25 RRF store
+├── benchmarks/
+│   ├── evaluate.py        # Context recall, faithfulness & latency suite
+│   ├── report.md          # Generated benchmark comparison table
+│   └── results.json       # Raw benchmark metrics
 ├── tests/
-│   ├── test_api.py        # FastAPI TestClient integration tests
-│   ├── test_chunker.py    # Chunker unit tests
+│   ├── test_api.py
+│   ├── test_chunker.py
+│   ├── test_hybrid_and_eval.py
 │   └── test_vector_store.py
+├── ui/
+│   └── streamlit_app.py   # Interactive Streamlit Q&A app
 ├── Dockerfile
 ├── LICENSE
 ├── pyproject.toml
@@ -46,23 +71,19 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Start API server
+# 1. Start FastAPI backend
 uvicorn app.main:app --reload
-```
 
-Open `http://127.0.0.1:8000/docs` to test `/ingest` and `/query` interactively.
+# 2. (Optional) Start Streamlit UI
+streamlit run ui/streamlit_app.py
 
-### Run Tests
+# 3. Run RAG evaluation benchmarks
+python -m benchmarks.evaluate
 
-```bash
+# 4. Run lint, type-check & tests
+ruff check .
+mypy app tests benchmarks
 pytest -v
-```
-
-### Run with Docker
-
-```bash
-docker build -t local-rag-study-assistant .
-docker run -p 8000:8000 local-rag-study-assistant
 ```
 
 ---
