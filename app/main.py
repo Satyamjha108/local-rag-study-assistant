@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -13,8 +15,8 @@ from app.vector_store import VectorStore
 
 app = FastAPI(
     title="Local RAG Study Assistant",
-    version="0.1.0",
-    description="Privacy-first local Retrieval-Augmented Generation API for study notes.",
+    version="0.2.0",
+    description="Privacy-first hybrid (Dense + BM25) RAG API for study notes.",
 )
 
 _store = VectorStore(embedder=HashingEmbedder(dim=256))
@@ -36,18 +38,22 @@ class IngestResponse(BaseModel):
 class QueryRequest(BaseModel):
     question: str = Field(..., min_length=1)
     top_k: int = Field(default=settings.top_k, ge=1, le=20)
+    retrieval_mode: Literal["hybrid", "dense", "bm25"] = "hybrid"
 
 
 class SourceCitation(BaseModel):
     doc_id: str
     chunk_index: int
     score: float
+    dense_score: float
+    bm25_score: float
     excerpt: str
 
 
 class QueryResponse(BaseModel):
     answer: str
     mode: str
+    retrieval_mode: str
     citations: list[SourceCitation]
 
 
@@ -86,14 +92,25 @@ def ingest(payload: IngestRequest) -> IngestResponse:
 
 @app.post("/query", response_model=QueryResponse)
 def query(payload: QueryRequest) -> QueryResponse:
-    answer, results, mode = _pipeline.answer(payload.question, top_k=payload.top_k)
+    answer, results, mode = _pipeline.answer(
+        payload.question,
+        top_k=payload.top_k,
+        retrieval_mode=payload.retrieval_mode,
+    )
     citations = [
         SourceCitation(
             doc_id=r.chunk.doc_id,
             chunk_index=r.chunk.chunk_index,
             score=round(r.score, 4),
+            dense_score=round(r.dense_score, 4),
+            bm25_score=round(r.bm25_score, 4),
             excerpt=r.chunk.text,
         )
         for r in results
     ]
-    return QueryResponse(answer=answer, mode=mode, citations=citations)
+    return QueryResponse(
+        answer=answer,
+        mode=mode,
+        retrieval_mode=payload.retrieval_mode,
+        citations=citations,
+    )

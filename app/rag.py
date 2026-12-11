@@ -33,9 +33,14 @@ class StudyRAGPipeline:
             f"Question: {question}\nAnswer:"
         )
 
-    def answer(self, question: str, top_k: int = settings.top_k) -> tuple[str, list[SearchResult], str]:
+    def answer(
+        self,
+        question: str,
+        top_k: int = settings.top_k,
+        retrieval_mode: str = "hybrid",
+    ) -> tuple[str, list[SearchResult], str]:
         """Return (answer_text, retrieved_results, backend_mode)."""
-        results = self.store.search(question, top_k=top_k)
+        results = self.store.search(question, top_k=top_k, mode=retrieval_mode)
         if not results:
             return (
                 "No relevant study notes found. Ingest notes first using POST /ingest.",
@@ -51,12 +56,11 @@ class StudyRAGPipeline:
                 timeout=8.0,
             )
             resp.raise_for_status()
-            text = resp.json().get("response", "").strip()
+            text = str(resp.json().get("response", "")).strip()
             if text:
                 return text, results, "ollama"
         except httpx.HTTPError:
             pass
 
-        # Extractive fallback when local Ollama daemon is not running
         summary = " ".join(res.chunk.text for res in results[:2])
         return summary, results, "extractive-fallback"
