@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import re
+from dataclasses import dataclass
 
-from rank_bm25 import BM25Okapi
+from rank_bm25 import BM25Plus
 
 from app.chunker import TextChunk
 from app.embeddings import Embedder
@@ -48,7 +48,7 @@ class VectorStore:
         self.rrf_k = rrf_k
         self._records: list[tuple[TextChunk, list[float]]] = []
         self._tokenized_corpus: list[list[str]] = []
-        self._bm25: BM25Okapi | None = None
+        self._bm25: BM25Plus | None = None
 
     def add_chunks(self, chunks: list[TextChunk]) -> int:
         for chunk in chunks:
@@ -56,7 +56,7 @@ class VectorStore:
             self._records.append((chunk, vector))
             self._tokenized_corpus.append(_tokenize(chunk.text))
         if self._tokenized_corpus:
-            self._bm25 = BM25Okapi(self._tokenized_corpus)
+            self._bm25 = BM25Plus(self._tokenized_corpus)
         return len(chunks)
 
     def search(

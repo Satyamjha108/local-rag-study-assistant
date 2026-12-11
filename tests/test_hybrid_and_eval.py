@@ -1,7 +1,7 @@
-from benchmarks.evaluate import compute_faithfulness, run_benchmark
 from app.chunker import TextChunk
 from app.embeddings import HashingEmbedder
 from app.vector_store import VectorStore
+from benchmarks.evaluate import compute_faithfulness, run_benchmark
 
 
 def test_hybrid_search_returns_scores_for_dense_and_bm25() -> None:

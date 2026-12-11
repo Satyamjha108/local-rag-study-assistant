@@ -1,0 +1,23 @@
+[
+  {
+    "mode": "dense",
+    "context_recall_at_k": 1.0,
+    "avg_faithfulness": 1.0,
+    "avg_latency_ms": 7.28,
+    "p95_latency_ms": 19.685
+  },
+  {
+    "mode": "bm25",
+    "context_recall_at_k": 1.0,
+    "avg_faithfulness": 1.0,
+    "avg_latency_ms": 2.902,
+    "p95_latency_ms": 3.259
+  },
+  {
+    "mode": "hybrid",
+    "context_recall_at_k": 1.0,
+    "avg_faithfulness": 1.0,
+    "avg_latency_ms": 2.758,
+    "p95_latency_ms": 2.853
+  }
+]

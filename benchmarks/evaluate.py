@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
-from pathlib import Path
 import re
 import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 from app.chunker import chunk_text
 from app.embeddings import HashingEmbedder
