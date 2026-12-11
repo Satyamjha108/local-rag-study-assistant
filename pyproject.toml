@@ -1,0 +1,9 @@
+[project]
+name = "local-rag-study-assistant"
+version = "0.1.0"
+description = "Privacy-first local RAG API for university study notes using FastAPI and Ollama."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
