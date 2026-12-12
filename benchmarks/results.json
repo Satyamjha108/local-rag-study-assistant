@@ -2,22 +2,25 @@
   {
     "mode": "dense",
     "context_recall_at_k": 1.0,
-    "avg_faithfulness": 1.0,
-    "avg_latency_ms": 7.28,
-    "p95_latency_ms": 19.685
+    "avg_faithfulness": 0.825,
+    "avg_latency_ms": 11.556,
+    "p95_latency_ms": 37.297,
+    "peak_memory_mb": 2.077
   },
   {
     "mode": "bm25",
     "context_recall_at_k": 1.0,
-    "avg_faithfulness": 1.0,
-    "avg_latency_ms": 2.902,
-    "p95_latency_ms": 3.259
+    "avg_faithfulness": 0.8241,
+    "avg_latency_ms": 2.874,
+    "p95_latency_ms": 2.972,
+    "peak_memory_mb": 2.077
   },
   {
     "mode": "hybrid",
     "context_recall_at_k": 1.0,
-    "avg_faithfulness": 1.0,
-    "avg_latency_ms": 2.758,
-    "p95_latency_ms": 2.853
+    "avg_faithfulness": 0.8241,
+    "avg_latency_ms": 2.835,
+    "p95_latency_ms": 2.901,
+    "peak_memory_mb": 2.077
   }
 ]

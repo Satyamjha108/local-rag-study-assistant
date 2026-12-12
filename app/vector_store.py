@@ -1,4 +1,4 @@
-"""Hybrid vector + BM25 store with Reciprocal Rank Fusion (RRF)."""
+"""Hybrid vector + BM25 store with Reciprocal Rank Fusion (RRF) and metadata filtering."""
 
 from __future__ import annotations
 
@@ -59,13 +59,33 @@ class VectorStore:
             self._bm25 = BM25Plus(self._tokenized_corpus)
         return len(chunks)
 
+    def _matches_filter(
+        self,
+        chunk: TextChunk,
+        filter_doc_id: str | None,
+        filter_source: str | None,
+    ) -> bool:
+        if filter_doc_id and chunk.doc_id != filter_doc_id:
+            return False
+        return not (filter_source and chunk.source != filter_source)
+
     def search(
         self,
         query: str,
         top_k: int = 4,
         mode: str = "hybrid",
+        filter_doc_id: str | None = None,
+        filter_source: str | None = None,
     ) -> list[SearchResult]:
         if not query.strip() or not self._records or top_k <= 0:
+            return []
+
+        eligible = [
+            i
+            for i, (chunk, _) in enumerate(self._records)
+            if self._matches_filter(chunk, filter_doc_id, filter_source)
+        ]
+        if not eligible:
             return []
 
         n = len(self._records)
@@ -80,7 +100,7 @@ class VectorStore:
             bm25_scores = [0.0] * n
 
         if mode == "dense":
-            indices = sorted(range(n), key=lambda i: dense_scores[i], reverse=True)
+            indices = sorted(eligible, key=lambda i: dense_scores[i], reverse=True)
             return [
                 SearchResult(
                     chunk=self._records[i][0],
@@ -92,7 +112,7 @@ class VectorStore:
             ]
 
         if mode == "bm25":
-            indices = sorted(range(n), key=lambda i: bm25_scores[i], reverse=True)
+            indices = sorted(eligible, key=lambda i: bm25_scores[i], reverse=True)
             return [
                 SearchResult(
                     chunk=self._records[i][0],
@@ -104,18 +124,18 @@ class VectorStore:
             ]
 
         # Hybrid: Reciprocal Rank Fusion (RRF) over dense & BM25 rankings
-        dense_order = sorted(range(n), key=lambda i: dense_scores[i], reverse=True)
-        bm25_order = sorted(range(n), key=lambda i: bm25_scores[i], reverse=True)
+        dense_order = sorted(eligible, key=lambda i: dense_scores[i], reverse=True)
+        bm25_order = sorted(eligible, key=lambda i: bm25_scores[i], reverse=True)
 
         dense_rank = {idx: rank + 1 for rank, idx in enumerate(dense_order)}
         bm25_rank = {idx: rank + 1 for rank, idx in enumerate(bm25_order)}
 
-        rrf_scores = [
-            (1.0 / (self.rrf_k + dense_rank[i])) + (1.0 / (self.rrf_k + bm25_rank[i]))
-            for i in range(n)
-        ]
+        rrf_scores = {
+            i: (1.0 / (self.rrf_k + dense_rank[i])) + (1.0 / (self.rrf_k + bm25_rank[i]))
+            for i in eligible
+        }
 
-        indices = sorted(range(n), key=lambda i: rrf_scores[i], reverse=True)
+        indices = sorted(eligible, key=lambda i: rrf_scores[i], reverse=True)
         return [
             SearchResult(
                 chunk=self._records[i][0],
@@ -128,6 +148,9 @@ class VectorStore:
 
     def list_documents(self) -> list[str]:
         return sorted({chunk.doc_id for chunk, _ in self._records})
+
+    def list_sources(self) -> list[str]:
+        return sorted({chunk.source for chunk, _ in self._records})
 
     def count(self) -> int:
         return len(self._records)

@@ -1,23 +1,25 @@
 # Local RAG Study Assistant
 
-A privacy-first **Hybrid Retrieval-Augmented Generation (RAG)** system built with **Python 3.11+**, **FastAPI**, **BM25 + Dense Embeddings (RRF)**, **Ollama**, and **Streamlit** for indexing and querying university lecture notes locally.
+A privacy-first **Hybrid Retrieval-Augmented Generation (RAG)** system built with **Python 3.11+**, **FastAPI**, **BM25 + Dense Embeddings (RRF)**, **Ollama**, and **Streamlit** for indexing and querying multi-format study notes locally with **grounded page-level citations**.
 
 ---
 
 ## Architecture Flow
 
+![Architecture Diagram](assets/architecture.svg)
+
 ```mermaid
 flowchart LR
-    A[Study Notes / .md / .txt] --> B[Overlapping Chunker]
+    A[Study Notes .pdf / .md / .txt] --> B[Page-Aware Chunker]
     B --> C[Dense Vector Index]
-    B --> D[BM25 Keyword Index]
-    Q[User Question] --> E[Hybrid RRF Retriever]
+    B --> D[BM25Plus Keyword Index]
+    Q[User Question + Metadata Filter] --> E[Hybrid RRF Retriever]
     C --> E
     D --> E
     E --> F{Ollama Running?}
-    F -- Yes --> G[Local LLM Generation]
-    F -- No --> H[Extractive Citation Fallback]
-    G --> I[FastAPI / Streamlit UI]
+    F -- Yes --> G[Local LLM with Inline Citations]
+    F -- No --> H[Grounded Extractive Fallback]
+    G --> I[FastAPI / Streamlit UI + Latency Breakdown]
     H --> I
 ```
 
@@ -25,64 +27,48 @@ flowchart LR
 
 ## Key Features
 
+- **Grounded Source Citations:** Every answer returns exact `source` filename, `page_number`, `chunk_index`, and `quoted_snippet` to eliminate hallucinations.
+- **Multi-Format Ingestion:** Upload `.pdf`, `.md`, and `.txt` study notes via `POST /ingest/file` or the Streamlit sidebar with configurable `chunk_size`, `chunk_overlap`, and `filter_doc_id` metadata filtering.
 - **Hybrid Retrieval (Dense + BM25 RRF):** Combines cosine-similarity dense search with `rank-bm25` lexical scoring via Reciprocal Rank Fusion (`app/vector_store.py`).
-- **Automated RAG Benchmarks:** Evaluates Context Recall@2, lexical faithfulness, and p95 latency across `dense`, `bm25`, and `hybrid` modes (`benchmarks/evaluate.py` → `benchmarks/report.md`).
-- **Streamlit Web UI + FastAPI REST API:** Interactive Q&A interface (`ui/streamlit_app.py`) alongside `/ingest`, `/query`, `/documents`, and `/health` endpoints (`app/main.py`).
-- **Quality Gates:** Configured with `ruff`, `mypy --strict`, and `pytest` in CI.
+- **30-Second Demo & Latency Breakdown:** Includes ready-to-index `data/sample_notes/` and displays `retrieval_ms`, `generation_ms`, and `total_ms` in both API responses and the Streamlit UI.
+- **One-Command Docker Compose:** Spins up FastAPI (`:8000`) and Streamlit UI (`:8501`) via `docker compose up --build`.
 
 ---
 
-## Project Structure
+## Reproducible Benchmarks
 
-```text
-├── .github/workflows/
-│   └── ci.yml             # ruff + mypy + pytest CI
-├── app/
-│   ├── __init__.py
-│   ├── chunker.py         # Overlapping text chunker
-│   ├── config.py          # Environment-backed runtime settings
-│   ├── embeddings.py      # HashingEmbedder & OllamaEmbedder
-│   ├── main.py            # FastAPI routes & Pydantic schemas
-│   ├── rag.py             # Retrieval + Ollama synthesis pipeline
-│   └── vector_store.py    # Hybrid Dense + BM25 RRF store
-├── benchmarks/
-│   ├── evaluate.py        # Context recall, faithfulness & latency suite
-│   ├── report.md          # Generated benchmark comparison table
-│   └── results.json       # Raw benchmark metrics
-├── tests/
-│   ├── test_api.py
-│   ├── test_chunker.py
-│   ├── test_hybrid_and_eval.py
-│   └── test_vector_store.py
-├── ui/
-│   └── streamlit_app.py   # Interactive Streamlit Q&A app
-├── Dockerfile
-├── LICENSE
-├── pyproject.toml
-└── requirements.txt
-```
+Run `python scripts/benchmark.py` to regenerate `benchmarks/results.json`:
+
+![Benchmark Output](assets/demo_output.svg)
+
+| Mode | Context Recall@K | Avg Faithfulness | Avg Latency (ms) | P95 Latency (ms) | Peak RAM (MB) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `dense` | 1.000 | 0.8250 | 11.556 | 37.297 | 2.077 |
+| `bm25` | 1.000 | 0.8241 | 2.874 | 2.972 | 2.077 |
+| **`hybrid` (RRF)** | **1.000** | **0.8241** | **2.835** | **2.901** | **2.077** |
 
 ---
 
-## Local Development
+## Quickstart (30 Seconds)
 
 ```bash
+# Option 1: Docker Compose (API + Streamlit UI)
+docker compose up --build
+
+# Option 2: Local Python
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1. Start FastAPI backend
+# Start FastAPI backend (:8000)
 uvicorn app.main:app --reload
 
-# 2. (Optional) Start Streamlit UI
+# Start Streamlit UI (:8501) and click "Load Sample Notes (30s Demo)"
 streamlit run ui/streamlit_app.py
 
-# 3. Run RAG evaluation benchmarks
-python -m benchmarks.evaluate
-
-# 4. Run lint, type-check & tests
+# Run reproducible benchmarks & quality gates
+python scripts/benchmark.py
 ruff check .
-mypy app tests benchmarks
 pytest -v
 ```
 

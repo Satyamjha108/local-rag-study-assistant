@@ -1,0 +1,12 @@
+RAG Architecture & Hybrid Retrieval Notes
+
+1. Reciprocal Rank Fusion (RRF)
+RRF merges rankings from Dense semantic search and BM25 lexical search using the formula:
+score(d) = sum(1 / (k + rank_i(d))) where k=60 stabilizes top-rank contributions.
+Hybrid RRF captures both exact keyword matches (acronyms, error codes, theorem names) and semantic paraphrases.
+
+2. Grounding and Source Citations
+To prevent LLM hallucinations, every retrieved chunk carries provenance metadata: source filename, page number, and chunk index. The generator is instructed to cite [1], [2] inline and return the exact quoted snippet alongside the answer.
+
+3. Chunking Strategy
+Overlapping chunks (e.g., 400 characters with 60-character overlap) preserve cross-sentence context at chunk boundaries while keeping embeddings focused on a single concept.
