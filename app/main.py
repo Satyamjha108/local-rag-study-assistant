@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.chunker import chunk_document_bytes, chunk_text
 from app.config import settings
 from app.embeddings import HashingEmbedder
+from app.production_middleware import install_production_middleware
 from app.rag import StudyRAGPipeline
 from app.vector_store import VectorStore
 
@@ -18,6 +19,7 @@ app = FastAPI(
     version="0.3.0",
     description="Privacy-first hybrid (Dense + BM25) RAG API with grounded citations.",
 )
+install_production_middleware(app)
 
 _store = VectorStore(embedder=HashingEmbedder(dim=256))
 _pipeline = StudyRAGPipeline(store=_store)
