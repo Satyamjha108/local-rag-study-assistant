@@ -168,7 +168,7 @@ def install_production_middleware(
     app.state.latency_tracker = tracker
     app.state.rate_limiter = limiter
 
-    has_gzip = any(m.cls is GZipMiddleware for m in app.user_middleware)
+    has_gzip = any(getattr(m.cls, "__name__", "") == "GZipMiddleware" for m in app.user_middleware)
     if not has_gzip:
         app.add_middleware(GZipMiddleware, minimum_size=1024)
 
